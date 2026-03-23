@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+
+<meta charset="UTF-8">
+<title>TV VIGA PRO</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+<style>
+
+body{
+background:#0b0b0b;
+color:white;
+font-family:Arial;
+margin:0;
+}
+
+.header{
+padding:15px;
+font-size:20px;
+color:#00e5ff;
+font-weight:bold;
+}
+
+.topBar{
+display:flex;
+gap:5px;
+padding:10px;
+flex-wrap:wrap;
+}
+
+button{
+padding:8px;
+border:none;
+border-radius:6px;
+background:#00e5ff;
+font-weight:bold;
+cursor:pointer;
+}
+
+/* 🔍 BUSCADOR */
+.buscadorBox{
+display:flex;
+gap:5px;
+padding:10px;
+}
+
+input{
+flex:1;
+padding:10px;
+border:none;
+border-radius:6px;
+}
+
+/* PLAYER */
+#playerBox{
+display:none;
+background:black;
+position:relative;
+}
+
+video{
+width:100%;
+height:220px;
+}
+
+#estado{
+position:absolute;
+top:10px;
+left:10px;
+background:rgba(0,0,0,0.7);
+padding:5px 10px;
+border-radius:5px;
+font-size:12px;
+}
+
+/* FILAS */
+.fila{margin:15px;}
+.scroll{display:flex;overflow-x:auto;gap:10px;}
+.scroll::-webkit-scrollbar{display:none;}
+
+.canal{
+min-width:140px;
+background:#1c1c1c;
+border-radius:10px;
+padding:10px;
+cursor:pointer;
+transition:0.3s;
+}
+
+.canal:hover{
+transform:scale(1.05);
+background:#00e5ff;
+color:black;
+}
+
+.canal img{
+width:100%;
+height:80px;
+object-fit:cover;
+}
+
+.nombre{font-size:12px;}
+
+</style>
+
+</head>
+<body>
+
+<div class="header">TV VIGA PRO</div>
+
+<div class="topBar">
+<button onclick="cargarFuente('json')">TV JSON</button>
+<button onclick="cargarFuente('m3u1')">M3U 1</button>
+<button onclick="cargarFuente('m3u2')">M3U 2</button>
+<button onclick="cargarFuente('m3u3')">M3U 3</button>
+<button onclick="cargarFuente('multi')">MULTI</button>
+
+</div>
+
+<!-- 🔍 BUSCADOR -->
+<div class="buscadorBox">
+<input id="buscador" placeholder="buscar canal o pelicula">
+<button onclick="buscar()">BUSCAR</button>
+<button onclick="limpiarBusqueda()">X</button>
+</div>
+
+<div id="playerBox">
+<div id="estado">CARGANDO</div>
+<video id="video" controls autoplay></video>
+</div>
+
+<div id="contenido"></div>
+
+<script>
+
+let listaActual=[];
+let categoriasGlobal={};
+let gruposCanales={};
+let urlsVistas=new Set();
+let canalIndex=0;
+let intentando=false;
+let hls=null;
+let modoVista="categoria";
+let modoActual="tv";
+
+function limpiarNombre(n){
+return n.toLowerCase().replace(/\s+/g,"");
+}
+
+function obtenerAnio(nombre){
+let match = nombre.match(/(19|20)\d{2}/);
+return match ? match[0] : "otros";
+}
+
+function obtenerGrupo(c){
+return c.grupo || c.group || c.category || c["group-title"] || "otros";
+}
+
+function obtenerNombre(c){
+return c.nombre || c.title || c.name || "canal";
+}
+
+function obtenerURL(c){
+return c.url || c.link || c.id || c.hash || "";
+}
+
+function agregarCanal(c){
+
+let key=limpiarNombre(c.nombre);
+
+if(!gruposCanales[key]) gruposCanales[key]=[];
+gruposCanales[key].push(c);
+
+if(urlsVistas.has(c.url)) return;
+urlsVistas.add(c.url);
+
+if(!categoriasGlobal[c.grupo]) categoriasGlobal[c.grupo]=[];
+categoriasGlobal[c.grupo].push(c);
+
+}
+
+function pararPlayer(){
+let video=document.getElementById("video");
+video.pause();
+video.src="";
+intentando=false;
+if(hls){hls.destroy();hls=null;}
+}
+
+async function abrir(nombre){
+
+let key=limpiarNombre(nombre);
+let lista=gruposCanales[key];
+let c=lista[0];
+
+if(modoActual==="peliculas"){
+window.location.href=c.url;
+return;
+}
+
+if(c.url.startsWith("acestream")){
+window.location.href=c.url;
+return;
+}
+
+if(intentando) return;
+intentando=true;
+
+let video=document.getElementById("video");
+let box=document.getElementById("playerBox");
+box.style.display="block";
+
+try{
+
+if(c.url.includes(".m3u8")){
+if(hls) hls.destroy();
+
+if(Hls.isSupported()){
+hls=new Hls();
+hls.loadSource(c.url);
+hls.attachMedia(video);
+
+await new Promise((res,rej)=>{
+hls.on(Hls.Events.MANIFEST_PARSED,()=>{video.play();res();});
+setTimeout(()=>rej(),3000);
+});
+}
+}
+
+video.src=c.url;
+await video.play();
+
+}catch(e){
+window.location.href=c.url;
+}
+
+intentando=false;
+
+}
+
+/* 🔍 BUSCAR */
+function buscar(){
+
+let texto=document.getElementById("buscador").value.toLowerCase();
+
+if(!texto) return render();
+
+let filtrados=listaActual.filter(c=>
+c.nombre.toLowerCase().includes(texto)
+);
+
+renderFiltrado(filtrados);
+
+}
+
+function limpiarBusqueda(){
+document.getElementById("buscador").value="";
+render();
+}
+
+/* RENDER FILTRADO */
+function renderFiltrado(lista){
+
+let cont=document.getElementById("contenido");
+cont.innerHTML="";
+
+let data={};
+
+lista.forEach(c=>{
+if(!data[c.grupo]) data[c.grupo]=[];
+data[c.grupo].push(c);
+});
+
+for(let cat in data){
+
+let fila=document.createElement("div");
+fila.className="fila";
+
+let h=document.createElement("h3");
+h.innerText=cat+" ("+data[cat].length+")";
+
+let scroll=document.createElement("div");
+scroll.className="scroll";
+
+data[cat].forEach(c=>{
+
+let div=document.createElement("div");
+div.className="canal";
+
+div.innerHTML=`
+<img src="${c.logo}">
+<div class="nombre">${c.nombre}</div>
+`;
+
+div.onclick=()=>abrir(c.nombre);
+
+scroll.appendChild(div);
+
+});
+
+fila.appendChild(h);
+fila.appendChild(scroll);
+cont.appendChild(fila);
+
+}
+
+}
+
+/* M3U */
+async function cargarM3U(file,limit=500){
+
+let txt=await (await fetch(file)).text();
+let l=txt.split("\n");
+
+let count=0;
+
+for(let i=0;i<l.length;i++){
+if(l[i].startsWith("#EXTINF")){
+
+let nombre=l[i].split(",")[1]||"canal";
+let grupo=l[i].match(/group-title="([^"]+)"/)?.[1]||"otros";
+let logo=l[i].match(/tvg-logo="([^"]+)"/)?.[1]||"";
+let url=l[i+1];
+
+if(!url) continue;
+
+agregarCanal({nombre,grupo,url,logo});
+
+count++;
+if(count>limit) break;
+}
+}
+
+}
+
+/* JSON */
+async function cargarJSON(){
+
+let data=await (await fetch("canales.json")).json();
+let lista=data.hashes || data.canales || data;
+
+lista.forEach(c=>{
+
+let nombre=obtenerNombre(c);
+let grupo=obtenerGrupo(c);
+let url=obtenerURL(c);
+
+if(!url) return;
+
+if(!url.startsWith("acestream://")){
+url="acestream://"+url;
+}
+
+agregarCanal({
+nombre,
+grupo,
+url,
+logo:c.logo||""
+});
+
+});
+
+}
+
+/* CARGAR */
+async function cargarFuente(tipo){
+
+pararPlayer();
+
+listaActual=[];
+categoriasGlobal={};
+gruposCanales={};
+urlsVistas.clear();
+
+modoActual=tipo;
+
+if(tipo==="json") await cargarJSON();
+
+if(tipo==="m3u1") await cargarM3U("canales.m3u");
+if(tipo==="m3u2") await cargarM3U("canales1.m3u");
+if(tipo==="m3u3") await cargarM3U("canales2.m3u");
+
+if(tipo==="multi"){
+await cargarM3U("canales.m3u");
+await cargarM3U("canales1.m3u");
+await cargarM3U("canales2.m3u");
+}
+
+if(tipo==="peliculas"){
+await cargarM3U("Peliculas.m3u",1000);
+}
+
+render();
+
+}
+
+/* RENDER */
+function render(){
+
+let cont=document.getElementById("contenido");
+cont.innerHTML="";
+listaActual=[];
+
+let data={};
+
+if(modoVista==="categoria"){
+data=categoriasGlobal;
+}else{
+
+for(let cat in categoriasGlobal){
+categoriasGlobal[cat].forEach(c=>{
+let anio=obtenerAnio(c.nombre);
+if(!data[anio]) data[anio]=[];
+data[anio].push(c);
+});
+}
+
+}
+
+Object.keys(data).sort((a,b)=>b-a).forEach(cat=>{
+
+let fila=document.createElement("div");
+fila.className="fila";
+
+let h=document.createElement("h3");
+h.innerText=cat+" ("+data[cat].length+")";
+
+let scroll=document.createElement("div");
+scroll.className="scroll";
+
+data[cat].forEach(c=>{
+
+listaActual.push(c);
+
+let div=document.createElement("div");
+div.className="canal";
+
+div.innerHTML=`
+<img src="${c.logo}">
+<div class="nombre">${c.nombre}</div>
+`;
+
+div.onclick=()=>{
+canalIndex=listaActual.indexOf(c);
+abrir(c.nombre);
+};
+
+scroll.appendChild(div);
+
+});
+
+fila.appendChild(h);
+fila.appendChild(scroll);
+cont.appendChild(fila);
+
+});
+
+}
+
+cargarFuente("json");
+
+</script>
+
+</body>
+</html>

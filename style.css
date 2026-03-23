@@ -1,0 +1,159 @@
+body{
+background:#141414;
+color:white;
+font-family:Arial, Helvetica, sans-serif;
+margin:0;
+}
+
+/* HEADER */
+
+header{
+background:#000;
+padding:15px;
+text-align:center;
+}
+
+h1{
+color:#e50914;
+margin:0;
+}
+
+/* BOTONES SUPERIOR */
+
+.topbar{
+display:flex;
+justify-content:center;
+gap:10px;
+margin-top:10px;
+flex-wrap:wrap;
+}
+
+button{
+background:#e50914;
+border:none;
+color:white;
+padding:10px 14px;
+border-radius:8px;
+cursor:pointer;
+font-weight:bold;
+}
+
+button:active{
+transform:scale(0.95);
+}
+
+/* BUSCADOR */
+
+#buscador{
+width:90%;
+margin-top:10px;
+padding:12px;
+border-radius:8px;
+border:none;
+background:#222;
+color:white;
+}
+
+/* CONTENIDO */
+
+#categorias{
+padding:15px;
+}
+
+/* CATEGORIAS */
+
+.categoria{
+
+background:#1c1c1c;
+padding:16px;
+margin-bottom:12px;
+border-radius:10px;
+font-size:18px;
+cursor:pointer;
+border:1px solid #2a2a2a;
+
+display:flex;
+justify-content:space-between;
+align-items:center;
+
+transition:0.2s;
+
+}
+
+.categoria:hover{
+background:#222;
+}
+
+.categoria:active{
+transform:scale(0.96);
+}
+
+.categoria::after{
+content:"›";
+font-size:22px;
+color:#888;
+}
+
+/* GRID CANALES */
+
+.listaCanales{
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
+gap:12px;
+}
+
+/* TARJETA CANAL */
+
+.canal{
+background:#1c1c1c;
+border-radius:12px;
+overflow:hidden;
+cursor:pointer;
+border:1px solid #2a2a2a;
+transition:0.2s;
+}
+
+.canal:active{
+transform:scale(0.97);
+}
+
+/* LOGO */
+
+.canal img{
+width:100%;
+height:80px;
+object-fit:contain;
+background:#000;
+padding:8px;
+}
+
+/* NOMBRE */
+
+.canalNombre{
+padding:8px;
+font-size:12px;
+text-align:center;
+white-space:nowrap;
+overflow:hidden;
+text-overflow:ellipsis;
+}
+
+/* MENU PLAYER */
+
+.menuPlayer{
+position:fixed;
+bottom:0;
+left:0;
+right:0;
+background:#000;
+padding:15px;
+display:flex;
+justify-content:space-around;
+border-top:2px solid #e50914;
+}
+
+/* OCULTO */
+
+.hidden{
+display:none;
+}
